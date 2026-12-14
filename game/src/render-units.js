@@ -1,9 +1,11 @@
-// render-units.js — every class and enemy kind gets its own silhouette
-// (hood, shield, banner, crown, beast...), team ring, HP bar with numbers,
-// status pips and floating combat text.
+// render-units.js — big readable units: every class and enemy kind gets
+// its own silhouette and weapon (hood, shield, banner, crown, beast...)
+// in its own colours on a blue/red team base, with an HP bar, telegraphed
+// enemy-intent tags, status pips and floating combat text.
 
 import { tileCenter, COLORS } from "./layout.js";
 import { activeStatuses, STATUS_INFO } from "./combat-forecast.js";
+import { enemyIntents } from "./enemy-intent.js";
 
 // Fractional tile position while a move animation is playing.
 export function unitDrawPos(G, unit) {
@@ -20,13 +22,14 @@ export function unitDrawPos(G, unit) {
 }
 
 function drawSilhouette(ctx, unit, cx, cy, r) {
-  const body = unit.side === "hero" ? unit.color : "#7a3b2e";
-  const trim = unit.color;
+  const body = unit.color;
+  const trim = unit.trim || unit.color;
   ctx.lineJoin = "round";
-  // Cloak / body
+  // Cloak / body in the class/kind colour, dark-outlined so it pops
+  // off both terrain and overlays at contact-sheet size.
   ctx.fillStyle = body;
-  ctx.strokeStyle = "rgba(16,10,4,0.9)";
-  ctx.lineWidth = 2;
+  ctx.strokeStyle = "rgba(12,7,2,0.95)";
+  ctx.lineWidth = Math.max(2.2, r * 0.11);
   ctx.beginPath();
   if (unit.shape === "beast") {
     ctx.ellipse(cx, cy + r * 0.28, r * 0.92, r * 0.52, 0, 0, Math.PI * 2);
@@ -247,6 +250,7 @@ export function drawMiniToken(ctx, unit, cx, cy, r) {
 
 export function drawUnits(ctx, G, geo) {
   const actedIds = new Set(G.queue.slice(0, G.qi));
+  const intents = enemyIntents(G);
   const sorted = [...G.units].sort((a, b) => a.y - b.y);
 
   // Fallen markers
@@ -272,19 +276,19 @@ export function drawUnits(ctx, G, geo) {
     const pos = unitDrawPos(G, unit);
     const cx = geo.x + (pos.x + 0.5) * geo.cell;
     const cy = geo.y + (pos.y + 0.5) * geo.cell;
-    const r = geo.cell * (unit.boss ? 0.42 : 0.34);
+    const r = geo.cell * (unit.boss ? 0.5 : 0.43);
     const isActive = unit.id === G.activeId && G.screen === "battle";
     const exhausted = actedIds.has(unit.id) && !isActive && G.screen === "battle";
 
-    // Ground shadow + team ring
-    ctx.fillStyle = "rgba(12,8,3,0.42)";
+    // Team base disc + ring: blue heroes, red enemies, readable shrunk.
+    ctx.fillStyle = unit.side === "hero" ? "rgba(20,70,110,0.55)" : "rgba(110,28,18,0.55)";
     ctx.beginPath();
-    ctx.ellipse(cx, cy + r * 1.02, r * 1.05, r * 0.34, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + r * 0.98, r * 1.08, r * 0.38, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = unit.side === "hero" ? COLORS.hero : COLORS.enemy;
-    ctx.lineWidth = 3.4;
+    ctx.strokeStyle = unit.side === "hero" ? "#57c4ff" : "#ff6a55";
+    ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.ellipse(cx, cy + r * 0.98, r * 1.02, r * 0.36, 0, 0, Math.PI * 2);
+    ctx.ellipse(cx, cy + r * 0.98, r * 1.08, r * 0.38, 0, 0, Math.PI * 2);
     ctx.stroke();
 
     if (isActive) {
@@ -330,26 +334,31 @@ export function drawUnits(ctx, G, geo) {
     drawSilhouette(ctx, unit, cx, cy, r);
     ctx.restore();
 
-    // Class letter badge
-    const bx = cx - r * 1.08;
-    const by = cy - r * 1.18;
-    ctx.fillStyle = unit.side === "hero" ? COLORS.heroDark : COLORS.enemyDark;
-    ctx.beginPath();
-    ctx.arc(bx, by, Math.max(9, r * 0.42), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.strokeStyle = unit.side === "hero" ? COLORS.hero : COLORS.enemy;
-    ctx.lineWidth = 1.8;
-    ctx.stroke();
-    ctx.fillStyle = "#fff";
-    ctx.font = "bold " + Math.max(10, Math.round(r * 0.52)) + "px system-ui, sans-serif";
-    ctx.textAlign = "center";
-    ctx.textBaseline = "middle";
-    ctx.fillText(unit.letter, bx, by + 0.5);
+    // Telegraphed intent tag over each enemy: glyph + intended target,
+    // so the player can move the threatened hero or pin the attacker.
+    const intent = unit.side === "enemy" ? intents.get(unit.id) : null;
+    if (intent) {
+      ctx.font = "bold 10.5px system-ui, sans-serif";
+      const tagW = ctx.measureText(intent.label).width + 11;
+      const tagX = cx - tagW / 2;
+      const tagY = cy - r * 1.58 - 8;
+      ctx.fillStyle = intent.kind === "advance" ? "rgba(40,26,16,0.82)" : "rgba(94,18,10,0.92)";
+      ctx.beginPath();
+      ctx.roundRect(tagX, tagY, tagW, 16, 8);
+      ctx.fill();
+      ctx.strokeStyle = intent.kind === "advance" ? "rgba(220,180,140,0.6)" : "#ff8a70";
+      ctx.lineWidth = 1.4;
+      ctx.stroke();
+      ctx.fillStyle = "#fff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(intent.label, cx, tagY + 9);
+    }
 
-    // HP bar with numbers
-    const barW = geo.cell * 0.86;
+    // HP bar with numbers, tucked under the team base
+    const barW = geo.cell * 0.92;
     const barX = cx - barW / 2;
-    const barY = cy + r * 1.28;
+    const barY = cy + r * 1.22;
     const frac = Math.max(0, unit.hp / unit.maxHp);
     ctx.fillStyle = "rgba(10,8,4,0.85)";
     ctx.fillRect(barX - 1, barY - 1, barW + 2, 13);
@@ -359,22 +368,11 @@ export function drawUnits(ctx, G, geo) {
     ctx.font = "bold 10px system-ui, sans-serif";
     ctx.fillText(unit.hp + "/" + unit.maxHp, cx, barY + 6);
 
-    // Move / action pips for the active hero
-    if (isActive && unit.side === "hero") {
-      ctx.fillStyle = "rgba(12,8,3,0.82)";
-      ctx.fillRect(cx - barW * 0.52, barY + 14, barW * 1.04, 14);
-      ctx.font = "bold 10px system-ui, sans-serif";
-      ctx.fillStyle = unit.moved ? "#8f8065" : "#7cc4ff";
-      ctx.fillText("MOVE " + (unit.moved ? "✕" : "●"), cx - barW * 0.26, barY + 21);
-      ctx.fillStyle = unit.acted ? "#8f8065" : "#ff9a8a";
-      ctx.fillText("ACT " + (unit.acted ? "✕" : "●"), cx + barW * 0.26, barY + 21);
-    }
-
-    // Status pips
+    // Status pips down the left edge, clear of the intent tag
     const statuses = activeStatuses(unit);
     statuses.forEach((key, i) => {
-      const sx = cx + r * 0.95;
-      const sy = cy - r * 1.15 + i * 15;
+      const sx = cx - r * 1.12;
+      const sy = cy - r * 0.55 + i * 16;
       ctx.fillStyle = "rgba(14,10,5,0.88)";
       ctx.beginPath();
       ctx.arc(sx, sy, 8, 0, Math.PI * 2);
@@ -388,21 +386,24 @@ export function drawUnits(ctx, G, geo) {
     });
   }
 
-  // Floating combat text
+  // Floating combat text, small and staggered so simultaneous hits
+  // on one tile stack instead of overlapping.
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
-  for (const f of G.floaters) {
+  G.floaters.forEach((f, i) => {
     const age = G.frozen ? 260 : G.time - f.born;
-    if (age > f.life) continue;
+    if (age > f.life) return;
     const c = tileCenter(geo, f.x, f.y);
-    const rise = (age / f.life) * 34 - (f.dy || 0);
+    const rise = (age / f.life) * 26 + (f.dy || 0);
     ctx.globalAlpha = age > f.life * 0.7 ? 1 - (age - f.life * 0.7) / (f.life * 0.3) : 1;
-    ctx.font = "bold 19px system-ui, sans-serif";
-    ctx.strokeStyle = "rgba(10,6,2,0.9)";
-    ctx.lineWidth = 4;
-    ctx.strokeText(f.text, c.x, c.y - geo.cell * 0.62 - rise);
+    ctx.font = "bold 15px system-ui, sans-serif";
+    ctx.strokeStyle = "rgba(10,6,2,0.92)";
+    ctx.lineWidth = 3.5;
+    const fx = c.x + (f.dx || 0);
+    const fy = c.y - geo.cell * 0.78 - rise;
+    ctx.strokeText(f.text, fx, fy);
     ctx.fillStyle = f.color;
-    ctx.fillText(f.text, c.x, c.y - geo.cell * 0.62 - rise);
+    ctx.fillText(f.text, fx, fy);
     ctx.globalAlpha = 1;
-  }
+  });
 }
