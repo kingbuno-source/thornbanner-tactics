@@ -44,9 +44,9 @@ export const COLORS = {
   heroDark: "#1d5f80",
   enemy: "#d6503f",
   enemyDark: "#7e2a20",
-  moveBlue: "rgba(64,156,255,0.42)",
-  attackRed: "rgba(255,74,56,0.38)",
-  healGreen: "rgba(96,220,140,0.40)",
+  moveBlue: "rgba(64,156,255,0.20)",
+  attackRed: "rgba(255,74,56,0.07)",
+  healGreen: "rgba(96,220,140,0.22)",
   good: "#7dd87d",
   bad: "#ff7a66",
 };
