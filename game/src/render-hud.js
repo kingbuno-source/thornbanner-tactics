@@ -11,6 +11,7 @@ import { ABILITIES } from "./ability-table.js";
 import { MISSIONS, DIFFICULTIES } from "./mission-table.js";
 import { terrainAt } from "./terrain-table.js";
 import { effectiveAtk, effectiveDef, effectiveEva, effectiveMove, activeStatuses, STATUS_INFO } from "./combat-forecast.js";
+import { enemyIntents } from "./enemy-intent.js";
 
 function panelBox(ctx, x, y, w, h, title) {
   ctx.fillStyle = COLORS.panel;
@@ -121,20 +122,21 @@ function drawTurnStrip(ctx, G) {
       ctx.strokeStyle = COLORS.gold;
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(cx, cy - 5, 18, 0, Math.PI * 2);
+      ctx.arc(cx, cy - 6, 17, 0, Math.PI * 2);
       ctx.stroke();
     }
-    drawMiniToken(ctx, unit, cx, cy - 5, 14);
-  });
-  upcoming.forEach((unit, i) => {
-    const cx = TURN_STRIP.x + 128 + i * 72;
-    const cy = TURN_STRIP.y + TURN_STRIP.h / 2;
+    drawMiniToken(ctx, unit, cx, cy - 6, 13);
+    // HP as an arc around the token: no HP label to collide with names.
+    const frac = Math.max(0, Math.min(1, unit.hp / unit.maxHp));
+    ctx.strokeStyle = frac > 0.5 ? "#58c95e" : frac > 0.25 ? "#e8b64c" : "#e84c3f";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(cx, cy - 6, 15.5, -Math.PI / 2, -Math.PI / 2 + frac * Math.PI * 2);
+    ctx.stroke();
     ctx.textAlign = "center";
     ctx.fillStyle = i === 0 ? COLORS.gold : COLORS.dim;
     ctx.font = "bold 10px system-ui, sans-serif";
-    ctx.fillText(unit.name.split(" ")[0], cx - 8, cy + 16);
-    ctx.fillStyle = unit.side === "hero" ? COLORS.hero : COLORS.enemy;
-    ctx.fillText(unit.hp + "hp", cx + 24, cy - 12);
+    ctx.fillText(unit.name.split(" ")[0].replace(/,$/, ""), cx, cy + 16);
   });
 }
 
@@ -195,6 +197,10 @@ function drawUnitCard(ctx, G, x, y, w) {
       ctx.fillText("● " + label, sx, y + 138);
       sx += ctx.measureText("● " + label).width + 16;
     }
+  } else if (unit.side === "enemy" && enemyIntents(G).get(unit.id)) {
+    ctx.fillStyle = "#ff9a8a";
+    ctx.font = "bold 12px system-ui, sans-serif";
+    ctx.fillText("Intent: " + enemyIntents(G).get(unit.id).text + " next.", x + 14, y + 138);
   } else {
     ctx.fillStyle = COLORS.faint;
     ctx.fillText(unit.role, x + 14, y + 138);
@@ -241,11 +247,17 @@ function drawForecastBox(ctx, G, x, y, w) {
     ctx.fillText(target.name + " HP " + target.hp + " → " + fc.defenderHpAfter + (fc.lethal ? "  ☠ LETHAL" : ""), x + 12, y + 70);
     ctx.fillStyle = fc.counter ? "#ffb199" : COLORS.faint;
     ctx.fillText(fc.counter
-      ? "Counterattack: " + fc.counter.hit + "% for " + fc.counter.dmg + " DMG"
-      : "No counterattack (out of its range)", x + 12, y + 90);
-    ctx.fillStyle = COLORS.dim;
-    ctx.font = "12px system-ui, sans-serif";
-    wrapText(ctx, fc.notes.length ? fc.notes.join(" · ") : "Clean shot, no terrain modifiers.", x + 12, y + 108, w - 24, 15, 1);
+      ? "Counterattack: " + fc.counter.hit + "% for " + fc.counter.dmg + " DMG" + (fc.counter.flank ? " (flank!)" : "")
+      : "No counterattack (out of its range)", x + 12, y + 88);
+    if (fc.flank) {
+      ctx.fillStyle = COLORS.gold;
+      ctx.font = "bold 13px system-ui, sans-serif";
+      ctx.fillText("⚔ FLANK +15% HIT +2 DMG", x + 12, y + 107);
+    } else {
+      ctx.fillStyle = COLORS.dim;
+      ctx.font = "12px system-ui, sans-serif";
+      wrapText(ctx, fc.notes.length ? fc.notes.join(" · ") : "Clean shot, no terrain modifiers. Pin it with an ally to flank.", x + 12, y + 107, w - 24, 15, 1);
+    }
     if (G.pendingAttackId === target.id) {
       addButton(G, ctx, "confirm-attack", x + w - 128, y + 82, 116, 30, "⚔ STRIKE!", { accent: true, fontSize: 14 });
     }
@@ -404,9 +416,9 @@ function drawMenu(ctx, G) {
     "then attack or cast one ability — in either order. Click an enemy in the red weapon band to see the damage",
     "forecast (hit%, damage, counterattack, terrain notes), click again or press STRIKE to commit. Misses explain",
     "themselves in the log. Thornwood and forts protect, hills extend ranged reach, rivers slow, walls block shots.",
+    "Pin a foe with an ally beside it to FLANK (+15% hit, +2 dmg); enemy intent tags name each foe's target.",
     "Combine abilities: root a brute, rally the line, veil in smoke, backstab a flanked foe. Win by rout, seizing",
-    "the ⚑ banner tile, or felling the boss. Keys: arrows/WASD cursor, Enter confirm, 1-2 abilities, Space wait,",
-    "E end activation, T enemy threat range, Esc cancel, M mute.",
+    "the ⚑ banner tile, or felling the boss. Keys: arrows/WASD, Enter, 1-2 abilities, Space wait, E end, T threat, M mute.",
   ];
   lines.forEach((line, i) => ctx.fillText(line, x + 36, y + 456 + i * 19));
 }
