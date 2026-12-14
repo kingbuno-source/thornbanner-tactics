@@ -51,7 +51,7 @@ export function updateHover(G) {
   if (hovered && hovered.side === "enemy" && !active.acted
       && manhattan(active.x, active.y, hovered.x, hovered.y) >= active.rangeMin
       && manhattan(active.x, active.y, hovered.x, hovered.y) <= effectiveRangeMax(G.grid, active)) {
-    G.forecast = forecastAttack(G.grid, active, hovered);
+    G.forecast = forecastAttack(G.grid, active, hovered, { units: G.units });
     G.forecastTarget = hovered;
   } else {
     G.forecast = null;
@@ -161,7 +161,7 @@ export function clickTile(G, tile) {
         G.hint = clicked.name + " is " + dist + " tiles away; " + active.name + " reaches " + effectiveRangeMax(G.grid, active) + ". Move closer (blue tiles).";
         return;
       }
-      const fc = forecastAttack(G.grid, active, clicked);
+      const fc = forecastAttack(G.grid, active, clicked, { units: G.units });
       if (fc && fc.blocked) {
         G.forecast = fc;
         G.forecastTarget = clicked;
