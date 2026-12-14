@@ -36,7 +36,7 @@ function setActive(G, unit) {
 
 function pinForecast(G, attacker, defender) {
   G.pendingAttackId = defender.id;
-  G.forecast = forecastAttack(G.grid, attacker, defender);
+  G.forecast = forecastAttack(G.grid, attacker, defender, { units: G.units });
   G.forecastTarget = defender;
   G.hover = { x: defender.x, y: defender.y };
   G.cursor = { x: defender.x, y: defender.y };
@@ -52,17 +52,17 @@ function stageFortAssault(G) {
   startMission(G, 2, "campaign");
   G.round = 4;
   const thorn = place(G, "hero", "thornmage", 7, 5, 19);
-  place(G, "hero", "bladewarden", 8, 6, 26);
+  place(G, "hero", "bladewarden", 9, 6, 26);
   place(G, "hero", "shieldbearer", 7, 6, 34);
-  place(G, "hero", "longbow", 6, 3, 26);
+  place(G, "hero", "longbow", 5, 2, 26);
   place(G, "hero", "warhammer", 8, 4, 31);
-  place(G, "hero", "bannerbearer", 5, 6, 24);
-  const brute = place(G, "enemy", "stone_brute", 9, 5, 29, 0);
+  place(G, "hero", "bannerbearer", 4, 5, 24);
+  const brute = place(G, "enemy", "stone_brute", 9, 5, 23, 0);
   place(G, "enemy", "rust_raider", 9, 4, 17, 0);
-  place(G, "enemy", "thorn_hound", 9, 6, 12);
+  place(G, "enemy", "thorn_hound", 8, 6, 12);
   place(G, "enemy", "pike_revenant", 10, 5, 22);
   place(G, "enemy", "mire_archer", 12, 2, 21);
-  place(G, "enemy", "hex_acolyte", 12, 8, 16);
+  place(G, "enemy", "hex_acolyte", 10, 7, 16);
   place(G, "enemy", "rust_raider", 9, 8, 28, 1);
   place(G, "enemy", "stone_brute", 11, 5, 44, 1);
   thorn.statuses.rallied = 2;
@@ -76,15 +76,16 @@ function stageFortAssault(G) {
     ["Mire Archer shoots Sef Arlowe: MISS (rolled 81 vs 64%) — thornwood cover swallowed the shot (+15 dodge).", "miss"],
     ["Bram Hallow uses Shield Wall!", "good"],
     ["Ilya Sorrel casts Bramble Root on Pike Revenant: HIT 6. Pike Revenant is ROOTED for 2 turns.", "good"],
-    ["Stone Brute counterattacks Mara Vane for 7 (rolled 38 vs 71%).", "bad"],
+    ["Mara Vane pins Stone Brute — Ilya's next shot FLANKS (+15% HIT +2 DMG).", "good"],
+    ["Enemy intent tags: foes hunt Ilya (19 HP); Hex Acolyte means to mend the brute.", "bad"],
   ]);
   G.floaters = [
-    { x: 9, y: 5, text: "-11", color: "#ffd24c", born: G.time, life: 1300, dy: -16 },
-    { x: 10, y: 5, text: "ROOTED", color: "#7dd87d", born: G.time, life: 1300, dy: 14 },
+    { x: 10, y: 5, text: "ROOTED", color: "#7dd87d", born: G.time, life: 1300, dy: 18, dx: 10 },
   ];
   G.stats = { kills: 0, heroesDown: 0, damageDealt: 63 };
   setActive(G, thorn);
   pinForecast(G, thorn, brute);
+  G.hover = { x: 5, y: 4 }; // dotted path + cost pill, forecast stays pinned
 }
 
 function stageRiverVolley(G) {
@@ -112,10 +113,10 @@ function stageRiverVolley(G) {
     ["Mire Archer shoots Bram Hallow: HIT 3 (rolled 44 vs 58%). Shielded soaked the rest.", "bad"],
     ["Sef Arlowe pins Thorn Hound: HIT 5. Thorn Hound is ROOTED — it cannot reach the bridge.", "good"],
     ["Stone Brute lumbers to the far bank, guarding the fort road.", "move"],
+    ["Enemy intent tags mark each foe's target — Sef's volley answers first.", "bad"],
   ]);
   G.floaters = [
-    { x: 6, y: 5, text: "-3", color: "#ff7a66", born: G.time, life: 1300 },
-    { x: 9, y: 6, text: "ROOTED", color: "#7dd87d", born: G.time, life: 1300 },
+    { x: 6, y: 5, text: "-3", color: "#ff7a66", born: G.time, life: 1300, dy: 0, dx: -12 },
   ];
   G.stats = { kills: 0, heroesDown: 0, damageDealt: 41 };
   setActive(G, bow);
@@ -135,7 +136,7 @@ function stageBossFight(G) {
   G.round = 7;
   const blade = place(G, "hero", "bladewarden", 8, 4, 18);
   place(G, "hero", "shieldbearer", 7, 5, 25);
-  place(G, "hero", "spearlancer", 10, 5, 21);
+  place(G, "hero", "spearlancer", 9, 5, 21);
   place(G, "hero", "longbow", 5, 5, 15);
   place(G, "hero", "thornmage", 11, 5, 13);
   place(G, "hero", "bannerbearer", 7, 7, 20);
@@ -162,9 +163,8 @@ function stageBossFight(G) {
     ["Ilya Sorrel roots Siege Golem — the fort-breaker cannot move.", "good"],
   ]);
   G.floaters = [
-    { x: 9, y: 2, text: "MISS", color: "#c9b995", born: G.time, life: 1300, dy: -20 },
-    { x: 8, y: 4, text: "-5 counter", color: "#ff7a66", born: G.time, life: 1300, dy: 16 },
-    { x: 8, y: 3, text: "ROOTED", color: "#7dd87d", born: G.time, life: 1300, dy: -30 },
+    { x: 9, y: 2, text: "MISS", color: "#c9b995", born: G.time, life: 1300, dy: 0, dx: -10 },
+    { x: 8, y: 3, text: "ROOTED", color: "#7dd87d", born: G.time, life: 1300, dy: 0, dx: 8 },
   ];
   G.stats = { kills: 0, heroesDown: 0, damageDealt: 148 };
   setActive(G, blade);
@@ -192,6 +192,8 @@ export function stageShot(G, shotNumber) {
     for (const unit of G.units) {
       if (unit.side === "enemy") { unit.alive = false; unit.hp = 0; }
     }
+    G.queue = G.units.filter((u) => u.side === "hero").map((u) => u.id);
+    G.qi = 0;
     G.floaters = [];
     logLine(G, "Mara Vane plants the Thornbanner on the objective!", "banner");
     logLine(G, "Victory in 6 rounds — 3 stars.", "banner");
