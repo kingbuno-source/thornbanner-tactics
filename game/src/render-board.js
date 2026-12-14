@@ -160,6 +160,28 @@ function overlayTiles(ctx, geo, tiles, fill, stroke) {
   }
 }
 
+// Attack range as a red border with corner ticks only: the terrain and
+// the units inside stay fully visible under it.
+function attackRangeTiles(ctx, geo, tiles) {
+  ctx.strokeStyle = "rgba(255,74,56,0.95)";
+  ctx.lineWidth = 2.4;
+  ctx.lineCap = "round";
+  for (const t of tiles) {
+    const px = geo.x + t.x * geo.cell;
+    const py = geo.y + t.y * geo.cell;
+    const c = geo.cell;
+    const arm = c * 0.3;
+    ctx.fillStyle = COLORS.attackRed;
+    ctx.fillRect(px + 1, py + 1, c - 2, c - 2);
+    ctx.beginPath();
+    ctx.moveTo(px + 3, py + 3 + arm); ctx.lineTo(px + 3, py + 3); ctx.lineTo(px + 3 + arm, py + 3);
+    ctx.moveTo(px + c - 3 - arm, py + 3); ctx.lineTo(px + c - 3, py + 3); ctx.lineTo(px + c - 3, py + 3 + arm);
+    ctx.moveTo(px + c - 3, py + c - 3 - arm); ctx.lineTo(px + c - 3, py + c - 3); ctx.lineTo(px + c - 3 - arm, py + c - 3);
+    ctx.moveTo(px + 3 + arm, py + c - 3); ctx.lineTo(px + 3, py + c - 3); ctx.lineTo(px + 3, py + c - 3 - arm);
+    ctx.stroke();
+  }
+}
+
 export function drawBoard(ctx, G) {
   const geo = boardGeometry(G.cols, G.rows);
   ctx.fillStyle = "#171208";
@@ -196,36 +218,44 @@ export function drawBoard(ctx, G) {
   }
 
   if (G.screen === "battle") {
-    if (G.showThreat) overlayTiles(ctx, geo, G.threatTiles, "rgba(255,60,40,0.20)", null);
+    if (G.showThreat) attackRangeTiles(ctx, geo, G.threatTiles);
+    // Move range: a translucent blue wash with a bright edge, so the
+    // terrain under it (forest cover, river, fort) still reads.
     const moveList = [...G.moveTiles.values()].filter((t) => t.cost > 0);
-    overlayTiles(ctx, geo, moveList, COLORS.moveBlue, "rgba(150,205,255,0.75)");
-    // Movement cost numbers on the blue tiles teach terrain at a glance.
-    ctx.font = "bold 11px system-ui, sans-serif";
-    ctx.textAlign = "right";
-    ctx.textBaseline = "top";
-    for (const t of moveList) {
-      if (t.cost < 2) continue;
-      ctx.fillStyle = "rgba(10,30,60,0.85)";
-      ctx.fillText(String(t.cost), geo.x + (t.x + 1) * geo.cell - 4, geo.y + t.y * geo.cell + 3);
-    }
-    overlayTiles(ctx, geo, G.attackTiles, COLORS.attackRed, "rgba(255,150,130,0.8)");
+    overlayTiles(ctx, geo, moveList, COLORS.moveBlue, "rgba(120,195,255,0.55)");
+    attackRangeTiles(ctx, geo, G.attackTiles);
     if (G.abilityPreview) {
-      const fill = G.abilityPreview.kind === "heal" ? COLORS.healGreen : "rgba(255,170,40,0.45)";
+      const fill = G.abilityPreview.kind === "heal" ? COLORS.healGreen : "rgba(255,170,40,0.26)";
       overlayTiles(ctx, geo, G.abilityPreview.tiles, fill, "rgba(255,220,150,0.95)");
     }
-    // Path preview to the hovered destination.
+    // Path preview: dotted steps to the hovered destination, with the
+    // movement cost shown once, at the destination only.
     const hoverEntry = G.hover ? G.moveTiles.get(keyOf(G.hover.x, G.hover.y)) : null;
     if (hoverEntry && hoverEntry.path.length > 1) {
-      ctx.strokeStyle = "#ffffff";
-      ctx.lineWidth = 3;
-      ctx.setLineDash([6, 5]);
-      ctx.beginPath();
       hoverEntry.path.forEach((p, i) => {
+        if (i === 0) return;
         const c = tileCenter(geo, p.x, p.y);
-        if (i === 0) ctx.moveTo(c.x, c.y); else ctx.lineTo(c.x, c.y);
+        ctx.fillStyle = "#ffffff";
+        ctx.strokeStyle = "rgba(20,50,90,0.9)";
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.arc(c.x, c.y, i === hoverEntry.path.length - 1 ? 6 : 4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
       });
-      ctx.stroke();
-      ctx.setLineDash([]);
+      const dest = hoverEntry.path[hoverEntry.path.length - 1];
+      const dc = tileCenter(geo, dest.x, dest.y);
+      ctx.font = "bold 11px system-ui, sans-serif";
+      const label = "cost " + hoverEntry.cost;
+      const labelW = ctx.measureText(label).width + 12;
+      ctx.fillStyle = "rgba(14,44,84,0.92)";
+      ctx.beginPath();
+      ctx.roundRect(dc.x - labelW / 2, dc.y - geo.cell * 0.52, labelW, 17, 8);
+      ctx.fill();
+      ctx.fillStyle = "#dff1ff";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(label, dc.x, dc.y - geo.cell * 0.52 + 9);
     }
     if (G.hover) {
       ctx.strokeStyle = "rgba(255,255,255,0.9)";
