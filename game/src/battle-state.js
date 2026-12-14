@@ -11,6 +11,7 @@ import { reachableTiles, rangeBandTiles, unitAt, manhattan, keyOf } from "./path
 import { forecastAttack, missReason, effectiveMove, effectiveRangeMax } from "./combat-forecast.js";
 import { buildInitiative, unitById } from "./turn-order.js";
 import { runEnemyActivation } from "./enemy-ai.js";
+import { intentSummaryLine } from "./enemy-intent.js";
 import { playSound } from "./sound-effects.js";
 
 let nextUnitId = 1;
@@ -158,6 +159,8 @@ export function nextActivation(G) {
       G.queue = buildInitiative(G.units);
       G.qi = 0;
       logLine(G, "— Round " + G.round + " —", "banner");
+      const intentLine = intentSummaryLine(G);
+      if (intentLine) logLine(G, intentLine, "bad");
       showBanner(G, "ROUND " + G.round, objectiveText(G));
     }
     const unit = unitById(G.units, G.queue[G.qi]);
@@ -220,7 +223,9 @@ function maybeAutoEnd(G) {
 }
 
 export function addFloater(G, unit, text, color) {
-  G.floaters.push({ x: unit.x, y: unit.y, text, color, born: G.time, life: 1300 });
+  const sameTile = G.floaters.filter((f) => f.x === unit.x && f.y === unit.y).length;
+  G.floaters.push({ x: unit.x, y: unit.y, text, color, born: G.time, life: 1300,
+    dy: sameTile * 17, dx: (sameTile % 2 ? 14 : -6) });
 }
 
 export function moveUnitAlongPath(G, unit, path, done) {
@@ -279,7 +284,7 @@ function applyDamage(G, source, target, amount, label) {
 
 // One strike (basic attack or ability hit) plus the defender's counter.
 export function resolveStrike(G, attacker, defender, opts = {}) {
-  const fc = forecastAttack(G.grid, attacker, defender, opts);
+  const fc = forecastAttack(G.grid, attacker, defender, { ...opts, units: G.units });
   if (!fc || fc.blocked) {
     logLine(G, attacker.name + "'s shot is blocked by a ruined wall.", "bad");
     return fc;
@@ -290,8 +295,10 @@ export function resolveStrike(G, attacker, defender, opts = {}) {
     const crit = G.rng() * 100 < fc.critChance;
     const dmg = crit ? fc.critDmg : fc.dmg;
     logLine(G, attacker.name + " " + label + " " + defender.name + ": HIT " + dmg
-      + (crit ? " CRIT" : "") + " (rolled " + roll + " vs " + fc.hit + "%). " + defender.name
+      + (crit ? " CRIT" : "") + (fc.flank ? " FLANK +15% HIT +2 DMG (" + fc.flank.allyName + " pinning)" : "")
+      + " (rolled " + roll + " vs " + fc.hit + "%). " + defender.name
       + " " + Math.max(0, defender.hp - dmg) + "/" + defender.maxHp + " HP.", attacker.side === "hero" ? "good" : "bad");
+    if (fc.flank) addFloater(G, defender, "FLANK!", "#ffd24c");
     applyDamage(G, attacker, defender, dmg, crit ? "CRIT" : "");
     playSound(G, crit ? "crit" : "hit");
     if (opts.status && defender.alive) {
